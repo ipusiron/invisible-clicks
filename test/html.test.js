@@ -110,6 +110,7 @@ test('透明な補助ボタンとログのアクセシビリティ契約を保�
   assert.ok(Object.hasOwn(overlay, 'hidden'));
   assert.match(html, /<div class="click-target">\s*<button[^>]+id="fake-like"[\s\S]*?id="invisible-overlay"/);
   assert.equal(byId('log').role, 'log');
+  assert.equal(byId('log').tabindex, '0', '長いログをキーボードでスクロールできる');
   assert.equal(byId('log')['aria-live'], 'polite');
   assert.equal(byId('log')['aria-relevant'], 'additions');
   assert.ok(byId('clear-log'));

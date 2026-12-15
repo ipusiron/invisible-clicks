@@ -56,7 +56,7 @@ class Element {
   set textContent(value) { this.value = String(value); this.children = []; }
 }
 
-export function loadUI() {
+export function loadUI(I18N) {
   const elements = new Map();
   const ids = [
     'fake-like', 'invisible-overlay', 'attackOverlay', 'attackFrame', 'attackOff', 'danger', 'log',
@@ -84,7 +84,7 @@ export function loadUI() {
   window.clearTimeout = id => timers.delete(id);
   const main = readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8');
   const source = stripTypeScriptTypes(main).replace(/^import[^\n]+\n/gm, '');
-  vm.runInNewContext(source, { activationFor, createDemoState, MAX_LOG_ENTRIES, document, window, Element, Date });
+  vm.runInNewContext(source, { activationFor, createDemoState, MAX_LOG_ENTRIES, document, window, Element, Date, I18N });
   const get = id => elements.get(id);
   const click = (id, detail = 1) => get(id).dispatch('click', { detail });
   const mode = id => {

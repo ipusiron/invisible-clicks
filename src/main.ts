@@ -2,7 +2,7 @@ import { activationFor, createDemoState, MAX_LOG_ENTRIES, type DemoEvent, type M
 import "./i18n.ts";
 
 // 実行時の言語で文言を引く。i18n が無い実行環境（テスト等）では日本語の既定を返す。
-type I18nApi = { t: (key: string) => string; lang: "ja" | "en" };
+type I18nApi = { t: (key: string) => string; lang: "ja" | "en"; onChange: (fn: () => void) => void };
 const i18n = (): I18nApi | undefined => (globalThis as unknown as { I18N?: I18nApi }).I18N;
 const TR = (key: string, ja: string): string => { const i = i18n(); return i ? i.t(key) : ja; };
 const locale = (): string => (i18n()?.lang === "en" ? "en-US" : "ja-JP");
@@ -32,35 +32,46 @@ const sourceLabel = (source: "overlay" | "frame" | "direct"): string => ({
   direct: TR("demo.source.direct", "正規UIからの操作"),
 }[source]);
 
-function log(line: string) {
-  const entry = document.createElement("div");
-  entry.className = "log-entry";
-  entry.textContent = "[" + new Date().toLocaleTimeString(locale()) + "] " + line;
-  logEl.append(entry);
-  while (logEl.childElementCount > MAX_LOG_ENTRIES) logEl.firstElementChild?.remove();
+function messageFor(event: DemoEvent): string {
+  switch (event.type) {
+    case "mode":
+      return modeLabel(event.mode);
+    case "normal":
+      return event.activation === "keyboard"
+        ? TR("demo.log.normalKeyboard", "通常の『いいね！』操作（キーボード等：透明要素によるポインターの誘導はありません）")
+        : TR("demo.log.normal", "通常の『いいね！』操作");
+    case "queued":
+      return TR("demo.log.queued", "『いいね！』を押したつもりですが、削除の模擬処理を待っています（300ms以内は取り消せます）");
+    case "danger":
+      return TR("demo.log.dangerPrefix", "削除の模擬結果：") + sourceLabel(event.source)
+        + TR("demo.log.dangerSuffix", "。実データは削除していません。");
+  }
+}
+
+// 表示中の行だけを保持する。言語切替では行を追加せず、元の時刻と順序のまま表示を更新する。
+type LogEntry = { row: HTMLDivElement; time: Date; event: DemoEvent };
+const entries: LogEntry[] = [];
+const cleared = () => TR("demo.log.clearStatus", "ログを消去し、保留中の模擬処理を取り消しました。");
+
+function updateRow({ row, time, event }: LogEntry) {
+  row.textContent = "[" + time.toLocaleTimeString(locale()) + "] " + messageFor(event);
+}
+
+function renderEvent(event: DemoEvent) {
+  const entry = { row: document.createElement("div"), time: new Date(), event };
+  entry.row.className = "log-entry";
+  updateRow(entry);
+  entries.push(entry);
+  logEl.append(entry.row);
+  if (entries.length > MAX_LOG_ENTRIES) entries.shift()?.row.remove();
   logEl.scrollTop = logEl.scrollHeight;
   logStatus.textContent = "";
 }
 
-function renderEvent(event: DemoEvent) {
-  switch (event.type) {
-    case "mode":
-      log(modeLabel(event.mode));
-      break;
-    case "normal":
-      log(event.activation === "keyboard"
-        ? TR("demo.log.normalKeyboard", "通常の『いいね！』操作（キーボード等：透明要素によるポインターの誘導はありません）")
-        : TR("demo.log.normal", "通常の『いいね！』操作"));
-      break;
-    case "queued":
-      log(TR("demo.log.queued", "『いいね！』を押したつもりですが、削除の模擬処理を待っています（300ms以内は取り消せます）"));
-      break;
-    case "danger":
-      log(TR("demo.log.dangerPrefix", "削除の模擬結果：") + sourceLabel(event.source)
-        + TR("demo.log.dangerSuffix", "。実データは削除していません。"));
-      break;
-  }
-}
+i18n()?.onChange(() => {
+  entries.forEach(updateRow);
+  if (logStatus.textContent) logStatus.textContent = cleared();
+});
 
 const state = createDemoState({
   schedule: (callback, delay) => window.setTimeout(callback, delay),
@@ -141,8 +152,9 @@ frameWrap.addEventListener("click", event => {
 });
 clearLog.addEventListener("click", () => {
   state.cancelPending();
+  entries.length = 0;
   logEl.replaceChildren();
-  logStatus.textContent = TR("demo.log.clearStatus", "ログを消去し、保留中の模擬処理を取り消しました。");
+  logStatus.textContent = cleared();
 });
 window.addEventListener("pagehide", () => state.cancelPending());
 renderMode();

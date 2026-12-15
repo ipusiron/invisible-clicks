@@ -137,6 +137,33 @@ test('ログは時系列で末尾追加し、最新100件を保つ', () => {
   assert.equal(ui.get('log-status').textContent, '');
 });
 
+test('言語を切り替えても行数と順序を保ち、ログ・消去通知を翻訳する', () => {
+  let translate;
+  const i18n = {
+    lang: 'ja',
+    t(key) { return this.lang + ':' + key; },
+    onChange(fn) { translate = fn; }
+  };
+  const ui = loadUI(i18n);
+  ui.click('tab-demo');
+  ui.click('clear-log');
+  ui.click('fake-like', 0);
+  const row = ui.get('log').firstElementChild;
+  assert.match(row.textContent, /ja:demo\.log\.normalKeyboard/);
+  i18n.lang = 'en';
+  translate();
+  assert.equal(ui.get('log').childElementCount, 1);
+  assert.equal(ui.get('log').firstElementChild, row);
+  assert.match(row.textContent, /en:demo\.log\.normalKeyboard/);
+  assert.equal(ui.get('log-status').textContent, '');
+  ui.click('clear-log');
+  assert.equal(ui.get('log-status').textContent, 'en:demo.log.clearStatus');
+  i18n.lang = 'ja';
+  translate();
+  assert.equal(ui.get('log-status').textContent, 'ja:demo.log.clearStatus');
+  assert.equal(ui.get('log').childElementCount, 0);
+});
+
 test('模式図のボタンの子要素からのクリックも同じ処理になる', () => {
   const ui = loadUI();
   ui.click('tab-demo');
